@@ -260,7 +260,7 @@ function iosAudioUnlock(){
 // ─── TTS ─────────────────────────────────────────────────
 // ElevenLabs TTS
 const ELEVEN_API_KEY="sk_b8625556728b3f2caa68badcbb22b6586bb58939b750fd63";
-const ELEVEN_VOICE_ID="pFZP5JQG7iQjIQuC4Bku"; // Lily - נשי, עברית טובה
+const ELEVEN_VOICE_ID="XB0fDUnXU5powFXDhCwa"; // Dalit - עברית נשי
 const ELEVEN_MODEL="eleven_multilingual_v2";
 
 async function speak(text){
@@ -447,7 +447,7 @@ function askFree(q,key,ph,next){
       // מיקרופון אוטומטי במצב קול/הכתבה
       // שאלת שם — השהייה ארוכה כדי שהקול הסיום של TTS לא יתפס כתשובה
       if(voiceMode||window._dictateMode){
-        const micDelay=key==="name"?1200:400;
+        const micDelay=key==="name"?3500:400;
         await wait(micDelay);
         if(window._doRecord&&!micBtn.classList.contains("listening")) window._doRecord();
       }
@@ -662,19 +662,28 @@ function start(){
   steps=[];currentStepIdx=-1;window._answerFn=null;
   (async()=>{
     await wait(300);showTyp(true);await wait(500);showTyp(false);
-    await addMsg("שלום! אני העוזרת הרפואית של ד\"ר טמיר. אשאל מספר שאלות לפני המפגש. הנתונים נשלחים לרופאה בלבד.","bot");
+    await addMsg("שלום! הגעת למרפאה של ד\"ר טמיר. אני העוזרת האישית של ד\"ר טמיר ואשאל מספר שאלות לפני המפגש. הנתונים נשלחים לרופאה בלבד.","bot");
     setProg(2);addLabel("— פרטים כלליים —");setProg(5);
     q_name();
   })();
 }
 
-function q_name(){askFree("אמרי בבקשה את שמך הפרטי בלבד","name","שם פרטי",q_id);}
+function q_name(){
+  askFree("אמרי בבקשה את שמך הפרטי בלבד","name","שם פרטי",v=>{
+    // סנן שמות מכשיר (DXD, iPhone וכו') — חייב להכיל לפחות אות עברית אחת
+    if(!/[א-ת]/.test(v)){
+      setTimeout(q_name, 300);
+    } else {
+      q_id(v);
+    }
+  });
+}
 function q_id(){askFreeNoMic("מה 4 הספרות האחרונות של תעודת הזהות?","id",4,q_appt);}
 function q_appt(){
   const today=new Date();
   const fmt=(d)=>`${String(d.getDate()).padStart(2,"0")}.${String(d.getMonth()+1).padStart(2,"0")}.${d.getFullYear()}`;
   const exDate=new Date(today);exDate.setDate(today.getDate()+3);
-  askFree("מתי התור אצל הרופאה?","appt_date","לדוגמה: "+fmt(exDate),v=>{
+  askFree("מתי התור שלך אצל ד\"ר טמיר?","appt_date","לדוגמה: "+fmt(exDate),v=>{
     const now=new Date();
     const dnames=["ראשון","שני","שלישי","רביעי","חמישי","שישי","שבת"];
     let resolved=v;
