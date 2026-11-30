@@ -259,17 +259,36 @@ function iosAudioUnlock(){
 
 // ─── TTS ─────────────────────────────────────────────────
 // ElevenLabs TTS
-const ELEVEN_API_KEY="sk_934694065bc215ce3d1532a9ab2d751ee3c713cd665b5d27";
-const ELEVEN_VOICE_ID=""; // לא בשימוש
+const ELEVEN_API_KEY="sk_b8625556728b3f2caa68badcbb22b6586bb58939b750fd63";
+const ELEVEN_VOICE_ID="pFZP5JQG7iQjIQuC4Bku"; // Lily - נשי, עברית טובה
 const ELEVEN_MODEL="eleven_multilingual_v2";
-currentAudio=null;
 
 async function speak(text){
   if(!voiceMode) return;
   if(micBtn.classList.contains("listening")) return;
   if(currentAudio){try{currentAudio.pause();currentAudio=null;}catch(e){}}
   if(window.speechSynthesis) window.speechSynthesis.cancel();
-  return new Promise(resolve=>{ heSpeak(text,resolve); });
+  startWaves();
+  return new Promise(async resolve=>{
+    try{
+      const resp=await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${ELEVEN_VOICE_ID}/stream`,{
+        method:"POST",
+        headers:{"xi-api-key":ELEVEN_API_KEY,"Content-Type":"application/json"},
+        body:JSON.stringify({text,model_id:ELEVEN_MODEL,voice_settings:{stability:0.5,similarity_boost:0.75}})
+      });
+      if(!resp.ok) throw new Error("ElevenLabs error "+resp.status);
+      const blob=await resp.blob();
+      const url=URL.createObjectURL(blob);
+      currentAudio=new Audio(url);
+      currentAudio.onended=()=>{stopWaves();URL.revokeObjectURL(url);resolve();};
+      currentAudio.onerror=()=>{stopWaves();URL.revokeObjectURL(url);resolve();};
+      currentAudio.play();
+    }catch(e){
+      console.warn("ElevenLabs fallback:",e);
+      stopWaves();
+      heSpeak(text,resolve);
+    }
+  });
 }
 
 function heSpeak(text,resolve){
@@ -279,7 +298,6 @@ function heSpeak(text,resolve){
   utt.rate=0.88;
   utt.pitch=1.15;
   const voices=window.speechSynthesis.getVoices();
-  // עדיפות: נשי עברי → נשי כלשהו → עברי כלשהו
   const heF=voices.find(v=>v.lang&&v.lang.startsWith("he")&&/female|woman|נשי/i.test(v.name));
   const he=voices.find(v=>v.lang&&v.lang.startsWith("he"));
   const anyF=voices.find(v=>/female|woman/i.test(v.name));
@@ -427,8 +445,10 @@ function askFree(q,key,ph,next){
       const go=()=>{const v=inp.value.trim();if(!v)return;addMsg(v,"user");done(v);};
       sendBtn.onclick=go;inp.onkeydown=e=>{if(e.key==="Enter")go();};
       // מיקרופון אוטומטי במצב קול/הכתבה
+      // שאלת שם — השהייה ארוכה כדי שהקול הסיום של TTS לא יתפס כתשובה
       if(voiceMode||window._dictateMode){
-        await wait(400);
+        const micDelay=key==="name"?1200:400;
+        await wait(micDelay);
         if(window._doRecord&&!micBtn.classList.contains("listening")) window._doRecord();
       }
     })();
@@ -642,7 +662,7 @@ function start(){
   steps=[];currentStepIdx=-1;window._answerFn=null;
   (async()=>{
     await wait(300);showTyp(true);await wait(500);showTyp(false);
-    await addMsg("שלום! אני העוזרת הרפואית של דוקטור טמיר. אשאל מספר שאלות לפני המפגש עם הרופאה. הנתונים נשלחים לרופאה בלבד.","bot");
+    await addMsg("שלום! אני העוזרת הרפואית של ד\"ר טמיר. אשאל מספר שאלות לפני המפגש. הנתונים נשלחים לרופאה בלבד.","bot");
     setProg(2);addLabel("— פרטים כלליים —");setProg(5);
     q_name();
   })();
@@ -654,7 +674,7 @@ function q_appt(){
   const today=new Date();
   const fmt=(d)=>`${String(d.getDate()).padStart(2,"0")}.${String(d.getMonth()+1).padStart(2,"0")}.${d.getFullYear()}`;
   const exDate=new Date(today);exDate.setDate(today.getDate()+3);
-  askFree("מתי התאריך של התור אצל ד\"ר טמיר?","appt_date","לדוגמה: "+fmt(exDate),v=>{
+  askFree("מתי התור אצל הרופאה?","appt_date","לדוגמה: "+fmt(exDate),v=>{
     const now=new Date();
     const dnames=["ראשון","שני","שלישי","רביעי","חמישי","שישי","שבת"];
     let resolved=v;
