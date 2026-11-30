@@ -513,12 +513,26 @@ function askOpts(q,key,opts,next){
       showTyp(true);await wait(300);showTyp(false);
       await addMsg(q,"bot");clearOpts();
       const done=async(v)=>{await addMsg(v,"user");lock();clearOpts();window._answerFn=null;collected[key]=v;next(v);};
-      window._answerFn=(t)=>done(t);
+      window._answerFn=(t)=>done(t); // יוחלף אחר כך במצב קול
       // במצב קול -- שדה פתוח + מיקרופון אוטומטי
       if(voiceMode||window._dictateMode){
         unlock("אמרי את תשובתך...");scrollQ();
-        const go=()=>{const v=inp.value.trim();if(!v)return;window._answerFn=null;addMsg(v,"user");lock();collected[key]=v;next(v);};
+        const matchOpt=(v)=>{
+          // נסה להתאים לאפשרות מהרשימה
+          const vt=v.trim();
+          // בדוק כן/לא
+          if(opts.includes("כן")&&isYes(vt)) return "כן";
+          if(opts.includes("לא")&&(isNo(vt)||/^אין|^לא/i.test(vt))) return "לא";
+          // בדוק אפשרויות מספריות
+          const d=hebrewToDigits(vt);
+          if(opts.includes(d)) return d;
+          // בדוק התאמה חלקית
+          const found=opts.find(o=>vt.includes(o)||o.includes(vt));
+          return found||vt;
+        };
+        const go=()=>{const v=inp.value.trim();if(!v)return;const matched=matchOpt(v);window._answerFn=null;addMsg(matched,"user");lock();collected[key]=matched;next(matched);};
         sendBtn.onclick=go;inp.onkeydown=e=>{if(e.key==="Enter")go();};
+        window._answerFn=(t)=>{inp.value=t;go();};
         // הפעל מיקרופון אוטומטית
         await wait(400);
         if(window._doRecord && !micBtn.classList.contains("listening")) window._doRecord();
